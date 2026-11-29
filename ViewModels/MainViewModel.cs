@@ -2,6 +2,8 @@ using System;
 using System.Collections.ObjectModel;
 using System.Collections.Generic;
 using System.Linq;
+using System.Windows.Input;
+using Avalonia.Media;
 using AnotherHabitTracker.Models;
 using AnotherHabitTracker.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -27,13 +29,26 @@ public class HistoryDayRow
 {
     public DateOnly Date { get; }
     public string DateLabel { get; }
+    public string DayName { get; }
+    public string ShortDate { get; }
     public string Status { get; }
+    public string ShortStatus { get; }
+    public bool IsAvailable { get; }
+    public IBrush TileBackground { get; }
+    public ICommand ToggleCommand { get; }
 
-    public HistoryDayRow(DateOnly date, string status)
+    public HistoryDayRow(DateOnly date, string status, ICommand toggleCommand)
     {
         Date = date;
         DateLabel = date.ToString("ddd, yyyy-MM-dd");
+        DayName = date.ToString("ddd");
+        ShortDate = date.ToString("MMM d");
         Status = status;
+        IsAvailable = !status.StartsWith("Not applicable", StringComparison.Ordinal);
+        ShortStatus = !IsAvailable ? "N/A" : status == "Completed" ? "Done ✓" : "Not done";
+        TileBackground = !IsAvailable ? Brushes.Gainsboro :
+            status == "Completed" ? Brushes.Honeydew : Brushes.AliceBlue;
+        ToggleCommand = toggleCommand;
     }
 }
 
@@ -162,6 +177,26 @@ public partial class MainViewModel : ViewModelBase
         ToggleDate(SelectedHabit.HabitId, selectedDate);
     }
 
+    // Each seven-day card executes this command with its own date.
+    [RelayCommand]
+    private void ToggleDay(DateOnly date)
+    {
+        if (SelectedHabit is null)
+        {
+            ErrorMessage = "Please select a habit first.";
+            return;
+        }
+
+        DateOnly today = DateOnly.FromDateTime(DateTime.Today);
+        if (date > today || date < today.AddDays(-6))
+        {
+            ErrorMessage = "Only dates in the last seven days can be changed.";
+            return;
+        }
+
+        ToggleDate(SelectedHabit.HabitId, date);
+    }
+
     private void ToggleDate(Guid habitId, DateOnly date)
     {
         if (!CanSave()) return;
@@ -247,13 +282,13 @@ public partial class MainViewModel : ViewModelBase
         if (habit is null) return;
 
         DateOnly today = DateOnly.FromDateTime(DateTime.Today);
-        for (int daysAgo = 0; daysAgo < 7; daysAgo++)
+        for (int daysAgo = 6; daysAgo >= 0; daysAgo--)
         {
             DateOnly date = today.AddDays(-daysAgo);
             string status = date < habit.CreatedDate ? "Not applicable (before creation)" :
                 _data.Completions.Any(c => c.HabitId == habit.HabitId && c.Date == date)
                     ? "Completed" : "Not completed";
-            HistoryList.Add(new HistoryDayRow(date, status));
+            HistoryList.Add(new HistoryDayRow(date, status, ToggleDayCommand));
         }
 
         SelectedHistoryDay = selectDate is DateOnly wanted
