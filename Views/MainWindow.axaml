@@ -3,44 +3,68 @@
         xmlns:vm="using:AnotherHabitTracker.ViewModels"
         x:Class="AnotherHabitTracker.Views.MainWindow"
         x:DataType="vm:MainViewModel"
-        Width="700"
-        Height="550"
+        Width="760"
+        Height="760"
+        MinWidth="660"
+        MinHeight="620"
         Title="Habit Tracker">
 
-    <StackPanel Margin="25" Spacing="14">
-        <TextBlock Text="Habit Tracker" FontSize="28" FontWeight="Bold"/>
-        <TextBlock Text="Manage your daily habits" FontSize="14"/>
-        <TextBlock Text="{Binding TodayLabel}" FontSize="13"/>
+    <ScrollViewer>
+        <StackPanel Margin="25" Spacing="12">
+            <TextBlock Text="Habit Tracker" FontSize="28" FontWeight="Bold"/>
+            <TextBlock Text="Manage your daily habits" FontSize="14"/>
+            <TextBlock Text="{Binding TodayLabel}" FontSize="13"/>
 
-        <StackPanel Orientation="Horizontal" Spacing="10">
-            <TextBox Width="360" Watermark="Enter habit name"
-                     Text="{Binding NewHabitName, Mode=TwoWay}"/>
-            <Button Content="Add Habit" Command="{Binding AddHabitCommand}"/>
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <TextBox Width="360" Watermark="Enter habit name"
+                         Text="{Binding NewHabitName, Mode=TwoWay}"/>
+                <Button Content="Add Habit" Command="{Binding AddHabitCommand}"/>
+            </StackPanel>
+
+            <TextBlock Text="{Binding ErrorMessage}" Foreground="Red" TextWrapping="Wrap"/>
+            <TextBlock Text="My Habits" FontSize="18" FontWeight="Bold"/>
+
+            <ListBox ItemsSource="{Binding HabitList}"
+                     SelectedItem="{Binding SelectedHabit, Mode=TwoWay}"
+                     Height="170">
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:HabitRow">
+                        <StackPanel Orientation="Horizontal" Spacing="20">
+                            <TextBlock Text="{Binding Name}" Width="320"/>
+                            <TextBlock Text="{Binding TodayStatus}"/>
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <Button Content="Complete / Undo Today"
+                        Command="{Binding ToggleCompletionCommand}"/>
+                <Button Content="Delete Selected Habit"
+                        Command="{Binding DeleteHabitCommand}"/>
+            </StackPanel>
+
+            <TextBlock Text="{Binding HistoryHeading}" FontSize="18" FontWeight="Bold"/>
+            <TextBlock Text="Select a date, then click the button below to change its status. Dates before a habit was created cannot be completed."
+                       FontSize="12" TextWrapping="Wrap"/>
+
+            <ListBox ItemsSource="{Binding HistoryList}"
+                     SelectedItem="{Binding SelectedHistoryDay, Mode=TwoWay}"
+                     Height="180">
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:HistoryDayRow">
+                        <StackPanel Orientation="Horizontal" Spacing="20">
+                            <TextBlock Text="{Binding DateLabel}" Width="200"/>
+                            <TextBlock Text="{Binding Status}"/>
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+            <Button Content="Complete / Undo Selected Date"
+                    HorizontalAlignment="Left"
+                    Command="{Binding ToggleHistoryDayCommand}"/>
+            <TextBlock Text="Changes are saved automatically to a local JSON file."
+                       FontSize="12"/>
         </StackPanel>
-
-        <TextBlock Text="{Binding ErrorMessage}" Foreground="Red" TextWrapping="Wrap"/>
-        <TextBlock Text="My Habits" FontSize="18" FontWeight="Bold"/>
-
-        <ListBox ItemsSource="{Binding HabitList}"
-                 SelectedItem="{Binding SelectedHabit, Mode=TwoWay}"
-                 Height="240">
-            <ListBox.ItemTemplate>
-                <DataTemplate x:DataType="vm:HabitRow">
-                    <StackPanel Orientation="Horizontal" Spacing="20">
-                        <TextBlock Text="{Binding Name}" Width="280"/>
-                        <TextBlock Text="{Binding TodayStatus}"/>
-                    </StackPanel>
-                </DataTemplate>
-            </ListBox.ItemTemplate>
-        </ListBox>
-
-        <StackPanel Orientation="Horizontal" Spacing="10">
-            <Button Content="Complete / Undo Selected"
-                    Command="{Binding ToggleCompletionCommand}"/>
-            <Button Content="Delete Selected Habit"
-                    Command="{Binding DeleteHabitCommand}"/>
-        </StackPanel>
-        <TextBlock Text="Changes are saved automatically to a local JSON file."
-                   FontSize="12"/>
-    </StackPanel>
+    </ScrollViewer>
 </Window>

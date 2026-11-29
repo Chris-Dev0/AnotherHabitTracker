@@ -23,6 +23,20 @@ public class HabitRow
     }
 }
 
+public class HistoryDayRow
+{
+    public DateOnly Date { get; }
+    public string DateLabel { get; }
+    public string Status { get; }
+
+    public HistoryDayRow(DateOnly date, string status)
+    {
+        Date = date;
+        DateLabel = date.ToString("ddd, yyyy-MM-dd");
+        Status = status;
+    }
+}
+
 public partial class MainViewModel : ViewModelBase
 {
     private readonly JsonStorageService _storage = new();
@@ -38,8 +52,16 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty]
     private HabitRow? selectedHabit;
 
+    [ObservableProperty]
+    private HistoryDayRow? selectedHistoryDay;
+
     public ObservableCollection<HabitRow> HabitList { get; } = new();
+    public ObservableCollection<HistoryDayRow> HistoryList { get; } = new();
+
     public string TodayLabel => $"Today: {DateTime.Today:yyyy-MM-dd}";
+    public string HistoryHeading => SelectedHabit is null
+        ? "Last 7 days — select a habit above"
+        : $"Last 7 days — {SelectedHabit.Name}";
 
     public MainViewModel()
     {
@@ -54,6 +76,12 @@ public partial class MainViewModel : ViewModelBase
             _canSave = false;
             ErrorMessage = $"Unable to load saved habits: {ex.Message}. The file was not changed.";
         }
+    }
+
+    partial void OnSelectedHabitChanged(HabitRow? value)
+    {
+        RefreshHistoryList();
+        OnPropertyChanged(nameof(HistoryHeading));
     }
 
     [RelayCommand]
@@ -100,31 +128,60 @@ public partial class MainViewModel : ViewModelBase
     [RelayCommand]
     private void ToggleCompletion()
     {
-        if (!CanSave()) return;
         if (SelectedHabit is null)
         {
             ErrorMessage = "Please select a habit first.";
             return;
         }
 
-        Guid habitId = SelectedHabit.HabitId;
-        DateOnly today = DateOnly.FromDateTime(DateTime.Today);
-        Habit? habit = _data.Habits.FirstOrDefault(h => h.HabitId == habitId);
-        if (habit is null || today < habit.CreatedDate)
+        ToggleDate(SelectedHabit.HabitId, DateOnly.FromDateTime(DateTime.Today));
+    }
+
+    [RelayCommand]
+    private void ToggleHistoryDay()
+    {
+        if (SelectedHabit is null)
         {
-            ErrorMessage = "This habit cannot be completed for today's date.";
+            ErrorMessage = "Please select a habit first.";
+            return;
+        }
+        if (SelectedHistoryDay is null)
+        {
+            ErrorMessage = "Please select a date from the seven-day history.";
+            return;
+        }
+
+        DateOnly selectedDate = SelectedHistoryDay.Date;
+        DateOnly today = DateOnly.FromDateTime(DateTime.Today);
+        if (selectedDate > today || selectedDate < today.AddDays(-6))
+        {
+            ErrorMessage = "Only dates in the last seven days can be changed.";
+            return;
+        }
+
+        ToggleDate(SelectedHabit.HabitId, selectedDate);
+    }
+
+    private void ToggleDate(Guid habitId, DateOnly date)
+    {
+        if (!CanSave()) return;
+
+        Habit? habit = _data.Habits.FirstOrDefault(h => h.HabitId == habitId);
+        if (habit is null || date < habit.CreatedDate)
+        {
+            ErrorMessage = "This habit did not exist on the selected date.";
             return;
         }
 
         var candidate = CopyData();
         Completion? existing = candidate.Completions.FirstOrDefault(c =>
-            c.HabitId == habitId && c.Date == today);
+            c.HabitId == habitId && c.Date == date);
         if (existing is null)
-            candidate.Completions.Add(new Completion { HabitId = habitId, Date = today });
+            candidate.Completions.Add(new Completion { HabitId = habitId, Date = date });
         else
             candidate.Completions.Remove(existing);
 
-        SaveCandidate(candidate, habitId);
+        SaveCandidate(candidate, habitId, date);
     }
 
     private HabitData CopyData() => new()
@@ -140,13 +197,14 @@ public partial class MainViewModel : ViewModelBase
         return false;
     }
 
-    private bool SaveCandidate(HabitData candidate, Guid? selectHabitId = null)
+    private bool SaveCandidate(HabitData candidate, Guid? selectHabitId = null,
+        DateOnly? selectHistoryDate = null)
     {
         try
         {
             _storage.Save(candidate);
             _data = candidate;
-            RefreshHabitList(selectHabitId);
+            RefreshHabitList(selectHabitId, selectHistoryDate);
             ErrorMessage = "";
             return true;
         }
@@ -157,7 +215,7 @@ public partial class MainViewModel : ViewModelBase
         }
     }
 
-    private void RefreshHabitList(Guid? selectHabitId = null)
+    private void RefreshHabitList(Guid? selectHabitId = null, DateOnly? selectHistoryDate = null)
     {
         DateOnly today = DateOnly.FromDateTime(DateTime.Today);
         HabitList.Clear();
@@ -168,9 +226,38 @@ public partial class MainViewModel : ViewModelBase
                     ? "Completed" : "Not completed";
             HabitList.Add(new HabitRow(habit.HabitId, habit.Name, status));
         }
+
         SelectedHabit = selectHabitId is Guid id
             ? HabitList.FirstOrDefault(h => h.HabitId == id)
             : null;
+
+        // Keep the date selected after changing its completion status.
+        RefreshHistoryList(selectHistoryDate);
         OnPropertyChanged(nameof(TodayLabel));
+        OnPropertyChanged(nameof(HistoryHeading));
+    }
+
+    private void RefreshHistoryList(DateOnly? selectDate = null)
+    {
+        HistoryList.Clear();
+        SelectedHistoryDay = null;
+        if (SelectedHabit is null) return;
+
+        Habit? habit = _data.Habits.FirstOrDefault(h => h.HabitId == SelectedHabit.HabitId);
+        if (habit is null) return;
+
+        DateOnly today = DateOnly.FromDateTime(DateTime.Today);
+        for (int daysAgo = 0; daysAgo < 7; daysAgo++)
+        {
+            DateOnly date = today.AddDays(-daysAgo);
+            string status = date < habit.CreatedDate ? "Not applicable (before creation)" :
+                _data.Completions.Any(c => c.HabitId == habit.HabitId && c.Date == date)
+                    ? "Completed" : "Not completed";
+            HistoryList.Add(new HistoryDayRow(date, status));
+        }
+
+        SelectedHistoryDay = selectDate is DateOnly wanted
+            ? HistoryList.FirstOrDefault(d => d.Date == wanted)
+            : null;
     }
 }
