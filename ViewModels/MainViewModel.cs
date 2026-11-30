@@ -46,8 +46,9 @@ public class HistoryDayRow
         Status = status;
         IsAvailable = !status.StartsWith("Not applicable", StringComparison.Ordinal);
         ShortStatus = !IsAvailable ? "N/A" : status == "Completed" ? "Done ✓" : "Not done";
-        TileBackground = !IsAvailable ? Brushes.Gainsboro :
-            status == "Completed" ? Brushes.Honeydew : Brushes.AliceBlue;
+        TileBackground = !IsAvailable ? new SolidColorBrush(Color.Parse("#ECEFEB")) :
+            status == "Completed" ? new SolidColorBrush(Color.Parse("#DDF3E2")) :
+            new SolidColorBrush(Color.Parse("#F5FAF6"));
         ToggleCommand = toggleCommand;
     }
 }
