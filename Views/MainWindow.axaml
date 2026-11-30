@@ -8,6 +8,7 @@
         Background="#F5F7F2"
         Title="Habit Tracker">
 
+    <Grid>
     <Grid Margin="28" RowDefinitions="Auto,*" RowSpacing="22">
         <!-- Application header -->
         <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
@@ -40,12 +41,19 @@
                                  MinHeight="42" Padding="12,10"
                                  Background="#FAFCF9" BorderBrush="#D8E5D8"
                                  CornerRadius="8"/>
-                        <Button Content="+  Add Habit"
-                                Command="{Binding AddHabitCommand}"
-                                Background="#2E8557" Foreground="White"
-                                BorderBrush="#2E8557" CornerRadius="8"
-                                Padding="16,11" HorizontalAlignment="Stretch"
-                                HorizontalContentAlignment="Center"/>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="9">
+                            <Button Grid.Column="0" Content="+  Add Habit"
+                                    Command="{Binding AddHabitCommand}"
+                                    Background="#2E8557" Foreground="White"
+                                    BorderBrush="#2E8557" CornerRadius="8"
+                                    Padding="16,11" HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Center"/>
+                            <Button Grid.Column="1" Content="Cancel"
+                                    Command="{Binding CancelAddHabitCommand}"
+                                    Background="#F3F7F2" Foreground="#2F6746"
+                                    BorderBrush="#D8E5D8" CornerRadius="8"
+                                    Padding="15,11"/>
+                        </Grid>
                         <TextBlock Text="{Binding ErrorMessage}" Foreground="#B42318"
                                    TextWrapping="Wrap" FontSize="12"/>
                     </StackPanel>
@@ -201,5 +209,40 @@
                 </Border>
             </Grid>
         </Grid>
+    </Grid>
+
+    <!-- In-app confirmation overlay: prevents accidental deletion and preserves data on Cancel. -->
+    <Grid IsVisible="{Binding IsDeleteConfirmationOpen}"
+          Background="#990D2419" ZIndex="10">
+        <Border Background="White" CornerRadius="18" Padding="26"
+                BorderBrush="#D8E5D8" BorderThickness="1"
+                Width="440" MaxWidth="440"
+                HorizontalAlignment="Center" VerticalAlignment="Center">
+            <StackPanel Spacing="18">
+                <TextBlock Text="Delete this habit?" FontSize="21"
+                           FontWeight="SemiBold" Foreground="#193B2D"/>
+                <TextBlock Text="{Binding DeleteConfirmationMessage}"
+                           TextWrapping="Wrap" FontSize="14" Foreground="#496653"/>
+                <TextBlock Text="{Binding ErrorMessage}" Foreground="#B42318"
+                           TextWrapping="Wrap" FontSize="12"/>
+                <TextBlock Text="This action cannot be undone."
+                           FontSize="12" Foreground="#A34A42"/>
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                    <Button Grid.Column="0" Content="Cancel"
+                            Command="{Binding CancelDeleteHabitCommand}"
+                            Background="#F3F7F2" Foreground="#2F6746"
+                            BorderBrush="#D8E5D8" CornerRadius="8"
+                            Padding="14,11" HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Center"/>
+                    <Button Grid.Column="1" Content="Delete Habit"
+                            Command="{Binding ConfirmDeleteHabitCommand}"
+                            Background="#B94A48" Foreground="White"
+                            BorderBrush="#B94A48" CornerRadius="8"
+                            Padding="14,11" HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Center"/>
+                </Grid>
+            </StackPanel>
+        </Border>
+    </Grid>
     </Grid>
 </Window>

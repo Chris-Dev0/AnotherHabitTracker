@@ -58,6 +58,14 @@ public partial class MainViewModel : ViewModelBase
     private readonly JsonStorageService _storage = new();
     private HabitData _data = new();
     private bool _canSave = true;
+    private Guid? _pendingDeleteHabitId;
+
+    [ObservableProperty]
+    private bool isDeleteConfirmationOpen;
+
+    public string DeleteConfirmationMessage => _pendingDeleteHabitId is Guid id
+        ? $"Delete \"{_data.Habits.FirstOrDefault(h => h.HabitId == id)?.Name}\"? This will also remove all its completion records."
+        : "Delete the selected habit?";
 
     [ObservableProperty]
     private string newHabitName = "";
@@ -124,6 +132,15 @@ public partial class MainViewModel : ViewModelBase
         if (SaveCandidate(candidate, habit.HabitId)) NewHabitName = "";
     }
 
+    // Cancel a draft without creating or saving a habit.
+    [RelayCommand]
+    private void CancelAddHabit()
+    {
+        NewHabitName = "";
+        ErrorMessage = "";
+    }
+
+    // The existing Delete button now opens a confirmation instead of deleting immediately.
     [RelayCommand]
     private void DeleteHabit()
     {
@@ -134,11 +151,38 @@ public partial class MainViewModel : ViewModelBase
             return;
         }
 
-        Guid habitId = SelectedHabit.HabitId;
+        _pendingDeleteHabitId = SelectedHabit.HabitId;
+        OnPropertyChanged(nameof(DeleteConfirmationMessage));
+        ErrorMessage = "";
+        IsDeleteConfirmationOpen = true;
+    }
+
+    [RelayCommand]
+    private void CancelDeleteHabit()
+    {
+        IsDeleteConfirmationOpen = false;
+        _pendingDeleteHabitId = null;
+        OnPropertyChanged(nameof(DeleteConfirmationMessage));
+    }
+
+    [RelayCommand]
+    private void ConfirmDeleteHabit()
+    {
+        if (!CanSave()) return;
+        if (_pendingDeleteHabitId is not Guid habitId) return;
+
         var candidate = CopyData();
+        if (!candidate.Habits.Any(h => h.HabitId == habitId))
+        {
+            ErrorMessage = "The selected habit no longer exists.";
+            CancelDeleteHabit();
+            return;
+        }
+
         candidate.Habits.RemoveAll(h => h.HabitId == habitId);
         candidate.Completions.RemoveAll(c => c.HabitId == habitId);
-        SaveCandidate(candidate);
+        // Keep the dialog open if saving fails so the user can cancel safely.
+        if (SaveCandidate(candidate)) CancelDeleteHabit();
     }
 
     [RelayCommand]
