@@ -3,118 +3,203 @@
         xmlns:vm="using:AnotherHabitTracker.ViewModels"
         x:Class="AnotherHabitTracker.Views.MainWindow"
         x:DataType="vm:MainViewModel"
-        Width="900" Height="725"
-        MinWidth="760" MinHeight="610"
-        Background="#F4F6FA"
+        Width="1180" Height="790"
+        MinWidth="1020" MinHeight="740"
+        Background="#F5F7F2"
         Title="Habit Tracker">
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="24" Spacing="16">
-
-            <StackPanel Spacing="4">
-                <TextBlock Text="Habit Tracker" FontSize="30" FontWeight="Bold"
-                           Foreground="#17243A"/>
+    <Grid Margin="28" RowDefinitions="Auto,*" RowSpacing="22">
+        <!-- Application header -->
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="5">
+                <TextBlock Text="Habit Tracker" FontSize="32" FontWeight="Bold"
+                           Foreground="#193B2D"/>
                 <TextBlock Text="Build consistency, one day at a time."
-                           FontSize="14" Foreground="#58677C"/>
-                <TextBlock Text="{Binding TodayLabel}" FontSize="12"
-                           Foreground="#58677C" Margin="0,4,0,0"/>
+                           FontSize="14" Foreground="#668072"/>
             </StackPanel>
-
-            <Border Background="White" CornerRadius="12" Padding="18">
-                <StackPanel Spacing="12">
-                    <TextBlock Text="Add a habit" FontSize="18" FontWeight="SemiBold"
-                               Foreground="#17243A"/>
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                        <TextBox Grid.Column="0" PlaceholderText="e.g. Read for 20 minutes"
-                                 Text="{Binding NewHabitName, Mode=TwoWay}"/>
-                        <Button Grid.Column="1" Content="Add Habit" MinWidth="110"
-                                HorizontalContentAlignment="Center"
-                                Command="{Binding AddHabitCommand}"/>
-                    </Grid>
-                    <TextBlock Text="{Binding ErrorMessage}" Foreground="#B42318"
-                               TextWrapping="Wrap"/>
-                </StackPanel>
+            <Border Grid.Column="1" Background="#E6F1E7" CornerRadius="18"
+                    Padding="17,10" VerticalAlignment="Center">
+                <TextBlock Text="{Binding TodayLabel}" FontSize="13"
+                           FontWeight="SemiBold" Foreground="#2F6746"/>
             </Border>
+        </Grid>
 
-            <Border Background="White" CornerRadius="12" Padding="18">
-                <StackPanel Spacing="12">
-                    <Grid ColumnDefinitions="*,Auto">
-                        <TextBlock Grid.Column="0" Text="My Habits" FontSize="18"
-                                   FontWeight="SemiBold" Foreground="#17243A"/>
-                        <TextBlock Grid.Column="1" Text="Select a habit to see its week"
-                                   FontSize="12" Foreground="#58677C"
-                                   VerticalAlignment="Center"/>
-                    </Grid>
-
-                    <ListBox ItemsSource="{Binding HabitList}"
-                             SelectedItem="{Binding SelectedHabit, Mode=TwoWay}"
-                             Height="156">
-                        <ListBox.ItemTemplate>
-                            <DataTemplate x:DataType="vm:HabitRow">
-                                <Grid ColumnDefinitions="*,Auto" Margin="4,5">
-                                    <TextBlock Grid.Column="0" Text="{Binding Name}"
-                                               FontSize="14" FontWeight="Medium"
-                                               VerticalAlignment="Center"
-                                               TextTrimming="CharacterEllipsis"/>
-                                    <TextBlock Grid.Column="1" Text="{Binding TodayStatus}"
-                                               Margin="16,0,4,0" FontSize="12"
-                                               Foreground="#58677C"
-                                               VerticalAlignment="Center"/>
-                                </Grid>
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
-
-                    <StackPanel Orientation="Horizontal" Spacing="10">
-                        <Button Content="Complete / Undo Today"
-                                Command="{Binding ToggleCompletionCommand}"/>
-                        <Button Content="Delete Selected Habit"
-                                Command="{Binding DeleteHabitCommand}"/>
+        <!-- The two-column work area -->
+        <Grid Grid.Row="1" ColumnDefinitions="360,*" ColumnSpacing="20">
+            <!-- Left column: create and manage habits -->
+            <Grid Grid.Column="0" RowDefinitions="Auto,*" RowSpacing="18">
+                <Border Grid.Row="0" Background="White" CornerRadius="18"
+                        Padding="22" BorderBrush="#E8EEE6" BorderThickness="1">
+                    <StackPanel Spacing="12">
+                        <TextBlock Text="Add a habit" FontSize="19" FontWeight="SemiBold"
+                                   Foreground="#193B2D"/>
+                        <TextBlock Text="Start with one small daily goal."
+                                   FontSize="12" Foreground="#789083"/>
+                        <TextBox PlaceholderText="e.g. Read for 20 minutes"
+                                 Text="{Binding NewHabitName, Mode=TwoWay}"
+                                 MinHeight="42" Padding="12,10"
+                                 Background="#FAFCF9" BorderBrush="#D8E5D8"
+                                 CornerRadius="8"/>
+                        <Button Content="+  Add Habit"
+                                Command="{Binding AddHabitCommand}"
+                                Background="#2E8557" Foreground="White"
+                                BorderBrush="#2E8557" CornerRadius="8"
+                                Padding="16,11" HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Center"/>
+                        <TextBlock Text="{Binding ErrorMessage}" Foreground="#B42318"
+                                   TextWrapping="Wrap" FontSize="12"/>
                     </StackPanel>
-                </StackPanel>
-            </Border>
+                </Border>
 
-            <Border Background="White" CornerRadius="12" Padding="18">
-                <StackPanel Spacing="12">
-                    <TextBlock Text="{Binding HistoryHeading}" FontSize="18"
-                               FontWeight="SemiBold" Foreground="#17243A"/>
-                    <TextBlock Text="Click a date to mark it completed or undo it. Dates before the habit was created are disabled."
-                               FontSize="12" Foreground="#58677C" TextWrapping="Wrap"/>
+                <Border Grid.Row="1" Background="White" CornerRadius="18"
+                        Padding="20" BorderBrush="#E8EEE6" BorderThickness="1">
+                    <Grid RowDefinitions="Auto,*,Auto" RowSpacing="14">
+                        <StackPanel Grid.Row="0" Spacing="4">
+                            <TextBlock Text="My Habits" FontSize="20" FontWeight="SemiBold"
+                                       Foreground="#193B2D"/>
+                            <TextBlock Text="Choose a habit to see its history"
+                                       FontSize="12" Foreground="#789083"/>
+                        </StackPanel>
 
-                    <ItemsControl ItemsSource="{Binding HistoryList}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <UniformGrid Columns="7" Rows="1"/>
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vm:HistoryDayRow">
-                                <Button Command="{Binding ToggleCommand}"
-                                        CommandParameter="{Binding Date}"
-                                        IsEnabled="{Binding IsAvailable}"
-                                        Background="{Binding TileBackground}"
-                                        Foreground="#17243A"
-                                        BorderBrush="#CCD6E2" BorderThickness="1"
-                                        CornerRadius="8" Padding="3"
-                                        MinHeight="96" Margin="3,0"
-                                        HorizontalContentAlignment="Stretch"
-                                        VerticalContentAlignment="Center">
-                                    <StackPanel HorizontalAlignment="Center" Spacing="6">
-                                        <TextBlock Text="{Binding DayName}" FontSize="12"
-                                                   TextAlignment="Center" FontWeight="SemiBold"/>
-                                        <TextBlock Text="{Binding ShortDate}" FontSize="12"
-                                                   TextAlignment="Center"/>
-                                        <TextBlock Text="{Binding ShortStatus}" FontSize="11"
-                                                   TextAlignment="Center" FontWeight="SemiBold"/>
-                                    </StackPanel>
-                                </Button>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <TextBlock Text="All changes are saved automatically to your local JSON file."
-                               FontSize="12" Foreground="#58677C"/>
-                </StackPanel>
-            </Border>
-        </StackPanel>
-    </ScrollViewer>
+                        <ListBox Grid.Row="1"
+                                 ItemsSource="{Binding HabitList}"
+                                 SelectedItem="{Binding SelectedHabit, Mode=TwoWay}"
+                                 Background="#FAFCF9" BorderBrush="#E9EFE8"
+                                 BorderThickness="1" CornerRadius="10"
+                                 MinHeight="165">
+                            <ListBox.Styles>
+                                <!-- Fluent paints selection on an internal ContentPresenter,
+                                     not just on the ListBoxItem itself. -->
+                                <Style Selector="ListBoxItem">
+                                    <Setter Property="Foreground" Value="#193B2D"/>
+                                </Style>
+                                <Style Selector="ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
+                                    <Setter Property="Background" Value="#FAFCF9"/>
+                                    <Setter Property="Foreground" Value="#193B2D"/>
+                                </Style>
+                                <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                                    <Setter Property="Background" Value="#EEF7F0"/>
+                                    <Setter Property="Foreground" Value="#193B2D"/>
+                                </Style>
+                                <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+                                    <Setter Property="Background" Value="#DDF3E2"/>
+                                    <Setter Property="Foreground" Value="#193B2D"/>
+                                </Style>
+                                <Style Selector="ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                                    <Setter Property="Background" Value="#CDEDD5"/>
+                                    <Setter Property="Foreground" Value="#193B2D"/>
+                                </Style>
+                            </ListBox.Styles>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:HabitRow">
+                                    <Grid ColumnDefinitions="*,Auto" Margin="5,9">
+                                        <TextBlock Grid.Column="0" Text="{Binding Name}"
+                                                   FontSize="14" FontWeight="Medium"
+                                                   Foreground="#193B2D"
+                                                   VerticalAlignment="Center"
+                                                   TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding TodayStatus}"
+                                                   FontSize="11" Foreground="#648372"
+                                                   Margin="10,0,0,0"
+                                                   VerticalAlignment="Center"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+
+                        <StackPanel Grid.Row="2" Spacing="9">
+                            <Button Content="Complete / Undo Today"
+                                    Command="{Binding ToggleCompletionCommand}"
+                                    Background="#E3F2E5" Foreground="#246744"
+                                    BorderBrush="#CCE7D2" CornerRadius="8"
+                                    HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Center" Padding="12,10"/>
+                            <Button Content="Delete Selected Habit"
+                                    Command="{Binding DeleteHabitCommand}"
+                                    Background="#FFF9F7" Foreground="#A34A42"
+                                    BorderBrush="#EEDBD7" CornerRadius="8"
+                                    HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Center" Padding="12,10"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <!-- Right column: seven-day calendar and help -->
+            <Grid Grid.Column="1" RowDefinitions="Auto,Auto" RowSpacing="18"
+                  VerticalAlignment="Top">
+                <Border Grid.Row="0" Background="White" CornerRadius="18"
+                        Padding="25" BorderBrush="#E8EEE6" BorderThickness="1">
+                    <StackPanel Spacing="20">
+                        <StackPanel Spacing="7">
+                            <TextBlock Text="Weekly progress" FontSize="20"
+                                       FontWeight="SemiBold" Foreground="#193B2D"/>
+                            <TextBlock Text="{Binding HistoryHeading}" FontSize="15"
+                                       Foreground="#3F7757"/>
+                            <TextBlock Text="Click a day to complete or undo it."
+                                       FontSize="12" Foreground="#789083"/>
+                        </StackPanel>
+
+                        <ItemsControl ItemsSource="{Binding HistoryList}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Columns="7" Rows="1"/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:HistoryDayRow">
+                                    <Button Command="{Binding ToggleCommand}"
+                                            CommandParameter="{Binding Date}"
+                                            IsEnabled="{Binding IsAvailable}"
+                                            Background="{Binding TileBackground}"
+                                            Foreground="#193B2D"
+                                            BorderBrush="#D8E5D8" BorderThickness="1"
+                                            CornerRadius="12" Padding="3"
+                                            Margin="3,0" MinHeight="128"
+                                            HorizontalContentAlignment="Stretch"
+                                            VerticalContentAlignment="Center">
+                                        <StackPanel HorizontalAlignment="Center" Spacing="9">
+                                            <TextBlock Text="{Binding DayName}"
+                                                       FontSize="13" FontWeight="SemiBold"
+                                                       TextAlignment="Center"/>
+                                            <TextBlock Text="{Binding ShortDate}"
+                                                       FontSize="11" TextAlignment="Center"/>
+                                            <TextBlock Text="{Binding ShortStatus}"
+                                                       FontSize="11" FontWeight="SemiBold"
+                                                       TextAlignment="Center" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <Border Background="#F2F8F1" CornerRadius="10" Padding="14,12">
+                            <StackPanel Spacing="6">
+                                <TextBlock Text="A little progress adds up."
+                                           FontSize="13" FontWeight="SemiBold"
+                                           Foreground="#2F6746"/>
+                                <TextBlock Text="Green = completed  •  Light = not completed  •  Gray = before creation"
+                                           FontSize="11" Foreground="#668072"
+                                           TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Row="1" Background="#EBF3E9" CornerRadius="16"
+                        Padding="22" BorderBrush="#DFEBDE" BorderThickness="1">
+                    <StackPanel Spacing="10">
+                        <TextBlock Text="Your habits, your pace" FontSize="16"
+                                   FontWeight="SemiBold" Foreground="#245B3F"/>
+                        <TextBlock Text="Pick a habit on the left, then review and update its last seven days here. Days before the habit was created are unavailable."
+                                   TextWrapping="Wrap" Foreground="#577764"
+                                   FontSize="13"/>
+                        <TextBlock Text="Your changes are saved automatically on this computer."
+                                   FontSize="12" Foreground="#577764"
+                                   TextWrapping="Wrap"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Grid>
+    </Grid>
 </Window>
