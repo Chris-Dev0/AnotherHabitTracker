@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Text.Json;
 using AnotherHabitTracker.Models;
 
@@ -12,12 +13,29 @@ public class JsonStorageService
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "AnotherHabitTracker", "habits.json");
 
+    // Each application instance remembers the exact file version it last loaded/saved.
+    // Null represents a data file that did not exist.
+    private string? _lastKnownFingerprint;
+
     public HabitData Load()
     {
-        if (!File.Exists(FilePath))
-            return new HabitData();
+        // Use the same cross-process lock as Save, so the initial snapshot cannot
+        // be taken in the middle of another instance's read-check-write operation.
+        using FileStream guard = AcquireDataLock();
 
-        string json = File.ReadAllText(FilePath);
+        if (!File.Exists(FilePath))
+        {
+            _lastKnownFingerprint = null;
+            return new HabitData();
+        }
+
+        byte[] bytes = File.ReadAllBytes(FilePath);
+        string json;
+        using (var reader = new StreamReader(new MemoryStream(bytes),
+                   System.Text.Encoding.UTF8, detectEncodingFromByteOrderMarks: true))
+        {
+            json = reader.ReadToEnd();
+        }
 
         // A syntactically valid object like {} must NOT be treated as a new empty dataset.
         // Otherwise a future save could silently replace an incomplete existing file.
@@ -38,6 +56,7 @@ public class JsonStorageService
         var data = JsonSerializer.Deserialize<HabitData>(json)
                    ?? throw new InvalidDataException("The JSON file is empty or invalid.");
         Validate(data);
+        _lastKnownFingerprint = Fingerprint(bytes);
         return data;
     }
 
@@ -56,24 +75,48 @@ public class JsonStorageService
         }
     }
 
+    private FileStream AcquireDataLock()
+    {
+        string directory = Path.GetDirectoryName(FilePath)!;
+        Directory.CreateDirectory(directory);
+
+        // Lock a separate file so the data file can still be replaced atomically.
+        // FileShare.None also prevents two Habit Tracker processes from saving at once.
+        return new FileStream(FilePath + ".lock", FileMode.OpenOrCreate,
+            FileAccess.ReadWrite, FileShare.None);
+    }
+
+    private static string Fingerprint(byte[] bytes) =>
+        Convert.ToHexString(SHA256.HashData(bytes));
+
     public void Save(HabitData data)
     {
         // Reject invalid candidate data before touching the existing saved file.
         Validate(data);
 
-        string directory = Path.GetDirectoryName(FilePath)!;
-        Directory.CreateDirectory(directory);
+        using FileStream guard = AcquireDataLock();
 
-        // Write a separate temporary file before replacing the old one.
+        // Compare while still holding the lock; otherwise two instances could
+        // both pass the comparison and overwrite each other's changes.
+        string? diskFingerprint = File.Exists(FilePath)
+            ? Fingerprint(File.ReadAllBytes(FilePath))
+            : null;
+        if (diskFingerprint != _lastKnownFingerprint)
+        {
+            throw new IOException(
+                "Saved habits were changed by another window or process. " +
+                "Your changes were not saved. Close and reopen this window to reload the latest data.");
+        }
+
         string temporaryPath = FilePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
-            string json = JsonSerializer.Serialize(data, new JsonSerializerOptions
-            {
-                WriteIndented = true
-            });
-            File.WriteAllText(temporaryPath, json);
+            byte[] bytes = System.Text.Encoding.UTF8.GetBytes(
+                JsonSerializer.Serialize(data, new JsonSerializerOptions { WriteIndented = true }));
+            File.WriteAllBytes(temporaryPath, bytes);
             File.Move(temporaryPath, FilePath, overwrite: true);
+            // Update the expected version ONLY after replacement succeeds.
+            _lastKnownFingerprint = Fingerprint(bytes);
         }
         finally
         {
