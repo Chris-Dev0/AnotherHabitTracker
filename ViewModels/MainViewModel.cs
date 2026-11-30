@@ -59,6 +59,8 @@ public partial class MainViewModel : ViewModelBase
     private HabitData _data = new();
     private bool _canSave = true;
     private Guid? _pendingDeleteHabitId;
+    private DateOnly _displayedDate = DateOnly.FromDateTime(DateTime.Today);
+    private bool _refreshingForDateChange;
 
     [ObservableProperty]
     private bool isDeleteConfirmationOpen;
@@ -104,13 +106,38 @@ public partial class MainViewModel : ViewModelBase
 
     partial void OnSelectedHabitChanged(HabitRow? value)
     {
+        if (RefreshForDateChange()) return;
         RefreshHistoryList();
         OnPropertyChanged(nameof(HistoryHeading));
+    }
+
+    // FR-07: Rebuild date-dependent rows when the local calendar date changes.
+    // This check runs on window activation and at the start of user actions.
+    public bool RefreshForDateChange()
+    {
+        if (_refreshingForDateChange) return false;
+
+        DateOnly currentDate = DateOnly.FromDateTime(DateTime.Today);
+        if (currentDate == _displayedDate) return false;
+
+        Guid? selectedId = SelectedHabit?.HabitId;
+        DateOnly? selectedDate = SelectedHistoryDay?.Date;
+        _refreshingForDateChange = true;
+        try
+        {
+            RefreshHabitList(selectedId, selectedDate);
+        }
+        finally
+        {
+            _refreshingForDateChange = false;
+        }
+        return true;
     }
 
     [RelayCommand]
     private void AddHabit()
     {
+        RefreshForDateChange();
         if (!CanSave()) return;
 
         string name = (NewHabitName ?? "").Trim();
@@ -136,6 +163,7 @@ public partial class MainViewModel : ViewModelBase
     [RelayCommand]
     private void CancelAddHabit()
     {
+        RefreshForDateChange();
         NewHabitName = "";
         ErrorMessage = "";
     }
@@ -144,6 +172,7 @@ public partial class MainViewModel : ViewModelBase
     [RelayCommand]
     private void DeleteHabit()
     {
+        RefreshForDateChange();
         if (!CanSave()) return;
         if (SelectedHabit is null)
         {
@@ -160,6 +189,7 @@ public partial class MainViewModel : ViewModelBase
     [RelayCommand]
     private void CancelDeleteHabit()
     {
+        RefreshForDateChange();
         IsDeleteConfirmationOpen = false;
         _pendingDeleteHabitId = null;
         OnPropertyChanged(nameof(DeleteConfirmationMessage));
@@ -168,6 +198,7 @@ public partial class MainViewModel : ViewModelBase
     [RelayCommand]
     private void ConfirmDeleteHabit()
     {
+        RefreshForDateChange();
         if (!CanSave()) return;
         if (_pendingDeleteHabitId is not Guid habitId) return;
 
@@ -188,6 +219,7 @@ public partial class MainViewModel : ViewModelBase
     [RelayCommand]
     private void ToggleCompletion()
     {
+        RefreshForDateChange();
         if (SelectedHabit is null)
         {
             ErrorMessage = "Please select a habit first.";
@@ -200,6 +232,7 @@ public partial class MainViewModel : ViewModelBase
     [RelayCommand]
     private void ToggleHistoryDay()
     {
+        RefreshForDateChange();
         if (SelectedHabit is null)
         {
             ErrorMessage = "Please select a habit first.";
@@ -226,6 +259,7 @@ public partial class MainViewModel : ViewModelBase
     [RelayCommand]
     private void ToggleDay(DateOnly date)
     {
+        RefreshForDateChange();
         if (SelectedHabit is null)
         {
             ErrorMessage = "Please select a habit first.";
@@ -298,6 +332,7 @@ public partial class MainViewModel : ViewModelBase
     private void RefreshHabitList(Guid? selectHabitId = null, DateOnly? selectHistoryDate = null)
     {
         DateOnly today = DateOnly.FromDateTime(DateTime.Today);
+        _displayedDate = today;
         HabitList.Clear();
         foreach (Habit habit in _data.Habits)
         {
