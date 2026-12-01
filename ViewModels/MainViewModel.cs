@@ -1,6 +1,6 @@
 using System;
-using System.Collections.ObjectModel;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Linq;
 using System.Windows.Input;
 using Avalonia.Media;
@@ -46,9 +46,11 @@ public class HistoryDayRow
         Status = status;
         IsAvailable = !status.StartsWith("Not applicable", StringComparison.Ordinal);
         ShortStatus = !IsAvailable ? "N/A" : status == "Completed" ? "Done ✓" : "Not done";
-        TileBackground = !IsAvailable ? new SolidColorBrush(Color.Parse("#ECEFEB")) :
-            status == "Completed" ? new SolidColorBrush(Color.Parse("#DDF3E2")) :
-            new SolidColorBrush(Color.Parse("#F5FAF6"));
+        TileBackground = !IsAvailable
+            ? new SolidColorBrush(Color.Parse("#ECEFEB"))
+            : status == "Completed"
+                ? new SolidColorBrush(Color.Parse("#DDF3E2"))
+                : new SolidColorBrush(Color.Parse("#F5FAF6"));
         ToggleCommand = toggleCommand;
     }
 }
@@ -61,6 +63,9 @@ public partial class MainViewModel : ViewModelBase
     private Guid? _pendingDeleteHabitId;
     private DateOnly _displayedDate = DateOnly.FromDateTime(DateTime.Today);
     private bool _refreshingForDateChange;
+
+    [ObservableProperty]
+    private bool isAddHabitOpen;
 
     [ObservableProperty]
     private bool isDeleteConfirmationOpen;
@@ -85,6 +90,7 @@ public partial class MainViewModel : ViewModelBase
     public ObservableCollection<HistoryDayRow> HistoryList { get; } = new();
 
     public string TodayLabel => $"Today: {DateTime.Today:yyyy-MM-dd}";
+
     public string HistoryHeading => SelectedHabit is null
         ? "Last 7 days — select a habit above"
         : $"Last 7 days — {SelectedHabit.Name}";
@@ -107,11 +113,12 @@ public partial class MainViewModel : ViewModelBase
     partial void OnSelectedHabitChanged(HabitRow? value)
     {
         if (RefreshForDateChange()) return;
+
         RefreshHistoryList();
         OnPropertyChanged(nameof(HistoryHeading));
     }
 
-    // FR-07: Rebuild date-dependent rows when the local calendar date changes.
+    // Rebuild date-dependent rows when the local calendar date changes.
     // This check runs on window activation and at the start of user actions.
     public bool RefreshForDateChange()
     {
@@ -123,6 +130,7 @@ public partial class MainViewModel : ViewModelBase
         Guid? selectedId = SelectedHabit?.HabitId;
         DateOnly? selectedDate = SelectedHistoryDay?.Date;
         _refreshingForDateChange = true;
+
         try
         {
             RefreshHabitList(selectedId, selectedDate);
@@ -131,7 +139,21 @@ public partial class MainViewModel : ViewModelBase
         {
             _refreshingForDateChange = false;
         }
+
         return true;
+    }
+
+    // Open the Add Habit dialog. The actual insert happens only after confirmation.
+    [RelayCommand]
+    private void OpenAddHabit()
+    {
+        RefreshForDateChange();
+        NewHabitName = "";
+        ErrorMessage = "";
+        IsAddHabitOpen = true;
+
+        // Keep the Add dialog usable for displaying the load/save guard message.
+        CanSave();
     }
 
     [RelayCommand]
@@ -156,7 +178,13 @@ public partial class MainViewModel : ViewModelBase
         };
         candidate.Habits.Add(habit);
 
-        if (SaveCandidate(candidate, habit.HabitId)) NewHabitName = "";
+        // Keep the dialog open if saving fails; close it only after a successful save.
+        if (SaveCandidate(candidate, habit.HabitId))
+        {
+            NewHabitName = "";
+            ErrorMessage = "";
+            IsAddHabitOpen = false;
+        }
     }
 
     // Cancel a draft without creating or saving a habit.
@@ -166,14 +194,16 @@ public partial class MainViewModel : ViewModelBase
         RefreshForDateChange();
         NewHabitName = "";
         ErrorMessage = "";
+        IsAddHabitOpen = false;
     }
 
-    // The existing Delete button now opens a confirmation instead of deleting immediately.
+    // The Delete button opens a confirmation instead of deleting immediately.
     [RelayCommand]
     private void DeleteHabit()
     {
         RefreshForDateChange();
         if (!CanSave()) return;
+
         if (SelectedHabit is null)
         {
             ErrorMessage = "Please select a habit first.";
@@ -212,8 +242,10 @@ public partial class MainViewModel : ViewModelBase
 
         candidate.Habits.RemoveAll(h => h.HabitId == habitId);
         candidate.Completions.RemoveAll(c => c.HabitId == habitId);
+
         // Keep the dialog open if saving fails so the user can cancel safely.
-        if (SaveCandidate(candidate)) CancelDeleteHabit();
+        if (SaveCandidate(candidate))
+            CancelDeleteHabit();
     }
 
     [RelayCommand]
@@ -238,6 +270,7 @@ public partial class MainViewModel : ViewModelBase
             ErrorMessage = "Please select a habit first.";
             return;
         }
+
         if (SelectedHistoryDay is null)
         {
             ErrorMessage = "Please select a date from the seven-day history.";
@@ -290,6 +323,7 @@ public partial class MainViewModel : ViewModelBase
         var candidate = CopyData();
         Completion? existing = candidate.Completions.FirstOrDefault(c =>
             c.HabitId == habitId && c.Date == date);
+
         if (existing is null)
             candidate.Completions.Add(new Completion { HabitId = habitId, Date = date });
         else
@@ -307,11 +341,14 @@ public partial class MainViewModel : ViewModelBase
     private bool CanSave()
     {
         if (_canSave) return true;
+
         ErrorMessage = "Saved data could not be loaded. Close the app and check the JSON file before making changes.";
         return false;
     }
 
-    private bool SaveCandidate(HabitData candidate, Guid? selectHabitId = null,
+    private bool SaveCandidate(
+        HabitData candidate,
+        Guid? selectHabitId = null,
         DateOnly? selectHistoryDate = null)
     {
         try
@@ -334,11 +371,15 @@ public partial class MainViewModel : ViewModelBase
         DateOnly today = DateOnly.FromDateTime(DateTime.Today);
         _displayedDate = today;
         HabitList.Clear();
+
         foreach (Habit habit in _data.Habits)
         {
-            string status = today < habit.CreatedDate ? "Not applicable" :
-                _data.Completions.Any(c => c.HabitId == habit.HabitId && c.Date == today)
-                    ? "Completed" : "Not completed";
+            string status = today < habit.CreatedDate
+                ? "Not applicable"
+                : _data.Completions.Any(c => c.HabitId == habit.HabitId && c.Date == today)
+                    ? "Completed"
+                    : "Not completed";
+
             HabitList.Add(new HabitRow(habit.HabitId, habit.Name, status));
         }
 
@@ -356,6 +397,7 @@ public partial class MainViewModel : ViewModelBase
     {
         HistoryList.Clear();
         SelectedHistoryDay = null;
+
         if (SelectedHabit is null) return;
 
         Habit? habit = _data.Habits.FirstOrDefault(h => h.HabitId == SelectedHabit.HabitId);
@@ -365,9 +407,12 @@ public partial class MainViewModel : ViewModelBase
         for (int daysAgo = 6; daysAgo >= 0; daysAgo--)
         {
             DateOnly date = today.AddDays(-daysAgo);
-            string status = date < habit.CreatedDate ? "Not applicable (before creation)" :
-                _data.Completions.Any(c => c.HabitId == habit.HabitId && c.Date == date)
-                    ? "Completed" : "Not completed";
+            string status = date < habit.CreatedDate
+                ? "Not applicable (before creation)"
+                : _data.Completions.Any(c => c.HabitId == habit.HabitId && c.Date == date)
+                    ? "Completed"
+                    : "Not completed";
+
             HistoryList.Add(new HistoryDayRow(date, status, ToggleDayCommand));
         }
 
