@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="AnotherHabitTracker.csproj" />
+  <Project Path="AnotherHabitTracker.Tests/AnotherHabitTracker.Tests.csproj" />
+</Solution>
