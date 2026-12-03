@@ -9,14 +9,17 @@ namespace AnotherHabitTracker.Services;
 
 public class JsonStorageService
 {
-    public string FilePath { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "AnotherHabitTracker", "habits.json");
+    public string FilePath { get; }
 
     // Each application instance remembers the exact file version it last loaded/saved.
     // Null represents a data file that did not exist.
     private string? _lastKnownFingerprint;
-
+    public JsonStorageService(string? filePath = null)
+    {
+        FilePath = filePath ?? Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "AnotherHabitTracker", "habits.json");
+    }
     public HabitData Load()
     {
         // Use the same cross-process lock as Save, so the initial snapshot cannot

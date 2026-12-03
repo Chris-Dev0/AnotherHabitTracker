@@ -57,7 +57,7 @@ public class HistoryDayRow
 
 public partial class MainViewModel : ViewModelBase
 {
-    private readonly JsonStorageService _storage = new();
+    private readonly JsonStorageService _storage;
     private HabitData _data = new();
     private bool _canSave = true;
     private Guid? _pendingDeleteHabitId;
@@ -95,8 +95,12 @@ public partial class MainViewModel : ViewModelBase
         ? "Last 7 days — select a habit above"
         : $"Last 7 days — {SelectedHabit.Name}";
 
-    public MainViewModel()
+    public MainViewModel() : this(new JsonStorageService())
     {
+    }
+    public MainViewModel(JsonStorageService storage)
+    {
+        _storage = storage ?? throw new ArgumentNullException(nameof(storage));
         try
         {
             _data = _storage.Load();
